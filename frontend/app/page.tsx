@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, DragEvent, useEffect, useRef, useState } from "react";
+import WrappedReveal from "./Reveal";
 
 type AnalysisResult = {
   totalVideos: number;
@@ -49,7 +50,7 @@ type SavedReport = {
 };
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#14b8a6"];
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const HOURS = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}:00`);
 
 const demoVideos: VideoEntry[] = [
@@ -73,6 +74,8 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [hasAutoLoadedDemo, setHasAutoLoadedDemo] = useState(false);
+  const [revealActive, setRevealActive] = useState(false);
+  const revealSeenRef = useRef(true);
   const [userName, setUserName] = useState("");
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [savedReports, setSavedReports] = useState<SavedReport[]>([]);
@@ -297,6 +300,9 @@ export default function Home() {
       return;
     }
     setProfile(buildProfile(allVideos));
+    if (!revealSeenRef.current) {
+      setRevealActive(true);
+    }
   }, [allVideos]);
 
   useEffect(() => {
@@ -308,6 +314,7 @@ export default function Home() {
 
   useEffect(() => {
     try {
+      revealSeenRef.current = Boolean(window.localStorage.getItem("yt-taste-ai:wrapped-seen"));
       const storedUser = window.localStorage.getItem("yt-taste-ai:user");
       if (storedUser) {
         setUserName(storedUser);
@@ -481,6 +488,16 @@ export default function Home() {
     setSaveMessage(`Loaded ${report.sourceName}.`);
   };
 
+  const finishReveal = () => {
+    setRevealActive(false);
+    revealSeenRef.current = true;
+    try {
+      window.localStorage.setItem("yt-taste-ai:wrapped-seen", new Date().getFullYear().toString());
+    } catch {
+      // Ignore storage errors; the reveal simply replays on the next visit.
+    }
+  };
+
   const exportJson = () => {
     if (!profile || !analysis) return;
     const blob = new Blob([JSON.stringify({ analysis, profile, exportedAt: new Date().toISOString() }, null, 2)], { type: "application/json" });
@@ -504,7 +521,9 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-zinc-950 px-4 py-8 text-zinc-100 sm:px-6 lg:px-8">
+    <>
+      {revealActive && profile ? <WrappedReveal profile={profile} onDone={finishReveal} /> : null}
+      <main className="min-h-screen bg-zinc-950 px-4 py-8 text-zinc-100 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-7xl flex-col gap-6">
         <header className="rounded-2xl border border-zinc-800 bg-zinc-900/90 px-6 py-5 shadow-2xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -637,6 +656,9 @@ export default function Home() {
               <button onClick={exportPdf} className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-700">
                 Export PDF
               </button>
+              <button onClick={() => setRevealActive(true)} className="rounded-lg border border-fuchsia-700 bg-fuchsia-900/40 px-3 py-2 text-sm font-medium text-fuchsia-200 hover:bg-fuchsia-900/60">
+                ▶ Replay Wrapped
+              </button>
             </div>
 
             <div className="grid gap-4 md:grid-cols-4">
@@ -753,5 +775,6 @@ export default function Home() {
         ) : null}
       </div>
     </main>
+    </>
   );
 }
